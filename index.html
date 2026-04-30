@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Invoice Pembayaran - SMK Muhammadiyah 1 Sukoharjo</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* Dasar & Reset */
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f4f9; padding: 10px; margin: 0; color: #333; }
+        .container { max-width: 850px; margin: 10px auto; background-color: #ffffff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); }
+        
+        /* Area Pencarian Responsif */
+        .search-area { margin-bottom: 25px; border-bottom: 2px solid #eee; padding-bottom: 20px; }
+        .search-grid { display: flex; flex-direction: column; gap: 15px; margin-top: 15px; }
+        h2 { color: #0056b3; margin: 0; text-align: center; font-size: 1.3rem; }
+        
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9rem; }
+        input[type="text"], select { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 1rem; outline: none; transition: 0.3s; }
+        input[type="text"]:focus, select:focus { border-color: #007bff; box-shadow: 0 0 5px rgba(0,123,255,0.2); }
+        
+        /* Tombol Responsif */
+        .btn-group { display: flex; flex-direction: row; gap: 10px; margin-top: 15px; }
+        button { flex: 1; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; font-size: 0.95rem; color: white; display: flex; align-items: center; justify-content: center; }
+        .btn-search { background-color: #007bff; }
+        .btn-refresh { background-color: #6c757d; max-width: 100px; }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        /* Loading Spinner */
+        #loading-message { text-align: center; padding: 20px; color: #666; font-size: 0.9rem; }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #007bff; border-radius: 50%; width: 25px; height: 25px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; margin-right: 10px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Gaya Invoice & Tabel Responsif */
+        #invoice-area { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; display: none; background: white; overflow-x: auto; }
+        .invoice-header { text-align: center; margin-bottom: 20px; border-bottom: 3px double #000; padding-bottom: 15px; }
+        .invoice-header h3 { margin: 5px 0; color: #000; font-size: 1.1rem; }
+        .invoice-header p { margin: 2px 0; font-size: 0.8rem; }
+        
+        .invoice-details { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; font-size: 0.85rem; line-height: 1.4; }
+        .invoice-details .info-left, .invoice-details .info-right { width: 100%; }
+        
+        .invoice-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.85rem; }
+        .invoice-table th, .invoice-table td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        .invoice-table th { background-color: #f8f9fa; }
+        .row-total { background-color: #fff3cd !important; font-weight: bold; font-size: 1rem; }
+
+        .status-box { text-align: center; padding: 12px; border: 2px dashed #333; font-size: 1rem; font-weight: bold; margin: 15px 0; background: #fafafa; }
+
+        /* Tanda Tangan Responsif */
+        .pic-section { display: flex; flex-direction: row; justify-content: space-between; margin-top: 30px; gap: 10px; }
+        .pic-box { width: 48%; text-align: center; font-size: 0.8rem; }
+
+        .btn-pdf { width: 100%; margin-top: 15px; background-color: #dc3545; padding: 14px; font-size: 1rem; font-weight: bold; }
+
+        /* Media Queries untuk Tablet & Desktop */
+        @media (min-width: 600px) {
+            body { padding: 40px 20px; }
+            .container { padding: 30px; }
+            h2 { font-size: 1.6rem; }
+            .search-grid { flex-direction: row; }
+            .invoice-header h3 { font-size: 1.4rem; }
+            .invoice-details { flex-direction: row; justify-content: space-between; font-size: 0.95rem; }
+            .invoice-details .info-right { text-align: right; }
+            .invoice-table { font-size: 1rem; }
+            .pic-box { font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body onload="loadClasses()">
+
+<div class="container">
+    <div class="search-area">
+        <h2>E-Invoice Keuangan Siswa</h2>
+        <div class="search-grid">
+            <div style="flex: 1;">
+                <label>Pilih Kelas</label>
+                <select id="class-select">
+                    <option value="">-- Menghubungkan... --</option>
+                </select>
+            </div>
+            <div style="flex: 1;">
+                <label>Nomor Induk Siswa (NIS)</label>
+                <input type="text" id="nis-input" placeholder="Masukkan NIS">
+            </div>
+        </div>
+        <div class="btn-group">
+            <button onclick="cariData()" class="btn-search">Cari Data</button>
+            <button onclick="window.location.reload(true)" class="btn-refresh">🔄</button>
+        </div>
+    </div>
+
+    <div id="loading-message">
+        <p>Silakan pilih kelas dan masukkan NIS untuk validasi data.</p>
+    </div>
+
+    <div id="invoice-area">
+        <div id="printable-content">
+            <div class="invoice-header">
+                <h3>SMK MUHAMMADIYAH 1 SUKOHARJO</h3>
+                <p>Jl. Anggrek No.2, Gayam, Kec. Sukoharjo, Kab. Sukoharjo</p>
+                <p style="font-weight: bold; text-decoration: underline; margin-top: 8px;">INVOICE TAGIHAN BIAYA PENDIDIKAN</p>
+            </div>
+
+            <div id="invoice-info-display" class="invoice-details"></div>
+
+            <table class="invoice-table">
+                <thead>
+                    <tr>
+                        <th>Komponen Biaya</th>
+                        <th style="text-align: right;">Jumlah (Rp)</th>
+                    </tr>
+                </thead>
+                <tbody id="invoice-items"></tbody>
+            </table>
+
+            <div class="status-box" id="invoice-status"></div>
+
+            <div class="pic-section">
+                <div class="pic-box">
+                    <p>Mengetahui,</p>
+                    <p><strong>Wali Kelas</strong></p>
+                    <br><br><br>
+                    <p><strong id="nama-wali">( ........................... )</strong></p>
+                </div>
+                <div class="pic-box">
+                    <p>Sukoharjo, <span id="tgl-sekarang"></span></p>
+                    <p><strong>Bendahara Sekolah</strong></p>
+                    <br><br><br>
+                    <p><strong id="nama-bendahara">( ........................... )</strong></p>
+                </div>
+            </div>
+        </div>
+        
+        <button onclick="downloadPDF()" id="btn-pdf" class="btn-pdf">
+            📥 Download Invoice (PDF)
+        </button>
+    </div>
+</div>
+
+<script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbyGDGAF2ArAkE5dzEIjJsdu1PkvNmfIkdoQlrdYbVT8ygZM0oj8j5gp-_h4PO4HI1fSDw/exec";
+
+    const PIC_MAP = {
+        "10 TJKT-1": { wali: "Bp. Wahid Ashidiq, S.Kom, M.Pd", bend: "RAHMAWATI HADI, SE" },
+        "10 TJKT-2": { wali: "Bp. Kamari, S.Kom, M.Pd", bend: "RAHMAWATI HADI, SE" },
+        "11 TJKT": { wali: "Ibu Farah, M.Pdi", bend: "SUGIMINARNO" },
+        "12 TJKT-1": { wali: "Ibu Nur Hidayati, S.Pd", bend: "SUGIMINARNO" },
+        "12 TJKT-2": { wali: "Bp. Supriyono, S.Pd", bend: "SUGIMINARNO" },
+        "DEFAULT": { wali: "Wali Kelas", bend: "Bendahara Sekolah" }
+    };
+
+    async function loadClasses() {
+        try {
+            const resp = await fetch(`${GAS_URL}?t=${Date.now()}`);
+            const result = await resp.json();
+            const sel = document.getElementById('class-select');
+            sel.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+            result.data.forEach(name => {
+                if(name.toUpperCase().includes('TJKT')) {
+                    let opt = document.createElement('option');
+                    opt.value = name; opt.textContent = name; sel.appendChild(opt);
+                }
+            });
+        } catch (e) {
+            document.getElementById('loading-message').innerHTML = "Gagal memuat daftar kelas.";
+        }
+    }
+
+    async function cariData() {
+        const nis = document.getElementById('nis-input').value.trim();
+        const sheet = document.getElementById('class-select').value;
+        
+        if(!nis || !sheet) { alert("Pilih Kelas dan isi NIS!"); return; }
+
+        document.getElementById('invoice-area').style.display = 'none';
+        document.getElementById('loading-message').innerHTML = '<div class="spinner"></div> Mencari data NIS ' + nis + '...';
+
+        try {
+            const response = await fetch(`${GAS_URL}?sheet=${encodeURIComponent(sheet)}&nis=${nis}&nocache=${Date.now()}`, {
+                cache: 'no-store'
+            });
+            const res = await response.json();
+
+            if(res.status === "Sukses") {
+                renderInvoice(res.data, sheet);
+            } else {
+                document.getElementById('loading-message').innerHTML = `<b style="color:red">${res.pesan}</b>`;
+            }
+        } catch (e) {
+            document.getElementById('loading-message').innerHTML = "Terjadi kesalahan koneksi.";
+        }
+    }
+
+    function renderInvoice(d, kelas) {
+        document.getElementById('loading-message').innerHTML = '';
+        document.getElementById('invoice-area').style.display = 'block';
+
+        const infoArea = document.getElementById('invoice-info-display');
+        infoArea.innerHTML = `
+            <div class="info-left">
+                <p><strong>NAMA:</strong> ${d['Nama Siswa']}</p>
+                <p><strong>NIS:</strong> ${d.NIS}</p>
+            </div>
+            <div class="info-right">
+                <p><strong>KELAS:</strong> ${kelas}</p>
+                <p><strong>TGL CETAK:</strong> ${new Date().toLocaleDateString('id-ID')}</p>
+            </div>
+        `;
+
+        const items = [
+            ["Dana Unit (DU)", d.DU],
+            ["Dana Pengembangan (DPP)", d.DPP],
+            ["Operasional (BOP)", d.BOP],
+            ["Kunjungan Industri (KI)", d.KI],
+            ["Praktik Kerja (PKL)", d.PKL]
+        ];
+
+        document.getElementById('invoice-items').innerHTML = items.map(i => `
+            <tr><td>${i[0]}</td><td style="text-align:right">${fmt(i[1])}</td></tr>
+        `).join('') + `
+            <tr class="row-total"><td>TOTAL TUNGGAKAN</td><td style="text-align:right">Rp ${fmt(d['Jumlah Tagihan'])}</td></tr>
+        `;
+
+        const stat = document.getElementById('invoice-status');
+        const isLunas = d.Keterangan.toLowerCase() === 'lunas';
+        stat.innerHTML = `STATUS: ${d.Keterangan.toUpperCase()}`;
+        stat.style.color = isLunas ? '#28a745' : '#dc3545';
+
+        const pic = PIC_MAP[kelas] || PIC_MAP.DEFAULT;
+        document.getElementById('nama-wali').innerText = `( ${pic.wali} )`;
+        document.getElementById('nama-bendahara').innerText = `( ${pic.bend} )`;
+        document.getElementById('tgl-sekarang').innerText = new Date().toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
+    }
+
+    function fmt(n) { return (Number(n) || 0).toLocaleString('id-ID'); }
+
+    async function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        const element = document.getElementById('printable-content');
+        const canvas = await html2canvas(element, { scale: 3 });
+        const imgData = canvas.toDataURL('image/jpeg', 1.0);
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const w = pdf.internal.pageSize.getWidth() - 20;
+        const h = (canvas.height * w) / canvas.width;
+        pdf.addImage(imgData, 'JPEG', 10, 10, w, h);
+        pdf.save(`Invoice_${document.getElementById('nis-input').value}.pdf`);
+    }
+</script>
+
+</body>
+</html>
